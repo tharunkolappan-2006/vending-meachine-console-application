@@ -1,0 +1,438 @@
+import java.util.*;
+
+// ---------- ITEM ----------
+class Item {
+String code;
+String name;
+int price;
+int stock;
+
+Item(String code, String name, int price, int stock) {
+this.code = code.toUpperCase();
+this.name = name;
+this.price = price;
+this.stock = stock;
+}
+}
+
+// ---------- INVENTORY ----------
+class Inventory {
+
+Item[] items = new Item[20];
+int count = 0;
+
+void addItem(Item item) {
+if (count < items.length) {
+items[count++] = item;
+}
+}
+
+Item getItem(String code) {
+for (int i = 0; i < count; i++) {
+if (items[i].code.equalsIgnoreCase(code))
+return items[i];
+}
+return null;
+}
+
+void showItems() {
+System.out.println("\n--- ITEMS ---");
+for (int i = 0; i < count; i++) {
+System.out.println(items[i].code + " - " + items[i].name +
+" - Price: ₹" + items[i].price +
+" - Stock: " + items[i].stock);
+}
+}
+
+void lowStockAlert() {
+System.out.println("\n--- LOW STOCK ITEMS (<5) ---");
+boolean found = false;
+for (int i = 0; i < count; i++) {
+if (items[i].stock < 5) {
+System.out.println(items[i].name + " is low!");
+found = true;
+}
+}
+if (!found)
+System.out.println("No low stock items.");
+}
+}
+
+// ---------- ADMIN ----------
+class Admin {
+private final String password = "admin";
+private int attempts = 3;
+
+boolean login(Scanner sc) {
+if (attempts == 0) {
+System.out.println("Admin access blocked!");
+return false;
+}
+
+System.out.print("Enter admin password: ");
+String p = sc.nextLine();
+
+if (password.equals(p)) {
+attempts = 3;
+System.out.println("Login successful.");
+return true;
+} else {
+attempts--;
+System.out.println("Wrong password! Attempts left: " + attempts);
+return false;
+}
+}
+}
+
+// ---------- VENDING MACHINE ----------
+class VendingMachine {
+
+Inventory inventory = new Inventory();
+
+int balance = 0;
+String paymentMode = "";
+
+// 🔥 Using Collections
+Map<Item, Integer> cart = new HashMap<>();
+Map<Item, Integer> soldQty = new HashMap<>();
+
+static int billCounter = 1;
+
+double discountPercent = 0;
+boolean discountApplied = false;
+
+// ---------- INSERT MONEY ----------
+void insertMoney(int amount, String mode) {
+
+if (mode.equalsIgnoreCase("CASH")) {
+if (amount <= 0) {
+System.out.println("Invalid amount.");
+return;
+}
+balance += amount;
+paymentMode = "CASH";
+System.out.println("Cash Added: ₹" + amount);
+}
+
+else if (mode.equalsIgnoreCase("UPI")) {
+paymentMode = "UPI";
+System.out.println("UPI selected. Pay at checkout.");
+}
+
+else {
+System.out.println("Invalid payment mode.");
+}
+}
+
+// ---------- SELECT ITEM ----------
+void selectItem(String code, int qty) {
+
+Item item = inventory.getItem(code);
+
+if (item == null || qty <= 0) {
+System.out.println("Invalid selection.");
+return;
+}
+
+if (item.stock < qty) {
+System.out.println("Not enough stock.");
+return;
+}
+
+cart.put(item, cart.getOrDefault(item, 0) + qty);
+
+System.out.println(qty + " x " + item.name + " added.");
+}
+
+// ---------- REMOVE ITEM ----------
+void removeItem(String code, int qty) {
+
+Item item = inventory.getItem(code);
+
+if (item == null || !cart.containsKey(item)) {
+System.out.println("Item not in cart.");
+return;
+}
+
+int currentQty = cart.get(item);
+
+if (qty >= currentQty) {
+cart.remove(item);
+System.out.println("Item removed completely.");
+} else {
+cart.put(item, currentQty - qty);
+System.out.println("Quantity reduced.");
+}
+}
+
+// ---------- APPLY DISCOUNT ----------
+void applyDiscount(String coupon) {
+
+if (discountApplied) {
+System.out.println("Discount already applied.");
+return;
+}
+
+if (coupon.equalsIgnoreCase("SAVE10")) {
+discountPercent = 10;
+}
+else if (coupon.equalsIgnoreCase("SAVE20")) {
+discountPercent = 20;
+}
+else {
+System.out.println("Invalid coupon code.");
+return;
+}
+
+discountApplied = true;
+System.out.println("Coupon applied! " + discountPercent + "% discount.");
+}
+
+// ---------- VIEW CART ----------
+void viewCart() {
+
+if (cart.isEmpty()) {
+System.out.println("Cart is empty.");
+return;
+}
+
+int total = 0;
+
+System.out.println("\n--- CART ---");
+
+for (Map.Entry<Item, Integer> entry : cart.entrySet()) {
+
+Item item = entry.getKey();
+int qty = entry.getValue();
+
+int cost = qty * item.price;
+total += cost;
+
+System.out.println(qty + " x " + item.name + " = ₹" + cost);
+}
+
+System.out.println("Subtotal: ₹" + total);
+
+if (discountApplied) {
+double discount = total * (discountPercent / 100);
+System.out.println("Discount: -₹" + discount);
+total -= discount;
+}
+
+System.out.println("Final Total: ₹" + total);
+}
+
+int cartTotal() {
+
+int total = 0;
+
+for (Map.Entry<Item, Integer> entry : cart.entrySet()) {
+total += entry.getValue() * entry.getKey().price;
+}
+
+if (discountApplied) {
+total -= total * (discountPercent / 100);
+}
+
+return total;
+}
+
+// ---------- CHECKOUT ----------
+void checkout() {
+
+int total = cartTotal();
+
+if (total == 0) {
+System.out.println("Cart empty.");
+return;
+}
+
+if (paymentMode.equals("CASH")) {
+
+if (balance < total) {
+System.out.println("Need ₹" + (total - balance) + " more.");
+return;
+}
+
+completeSale(total);
+System.out.println("Change: ₹" + (balance - total));
+balance = 0;
+}
+
+else if (paymentMode.equals("UPI")) {
+
+Scanner sc = new Scanner(System.in);
+System.out.print("Enter UPI amount paid: ");
+int paid = sc.nextInt();
+
+if (paid == total) {
+System.out.println("Payment Verified.");
+completeSale(total);
+} else {
+System.out.println("Payment Failed.");
+return;
+}
+}
+
+else {
+System.out.println("Select payment mode first.");
+return;
+}
+
+paymentMode = "";
+}
+
+// ---------- COMPLETE SALE ----------
+void completeSale(int total) {
+
+System.out.println("\n--- RECEIPT ---");
+System.out.println("Bill No: " + billCounter++);
+
+for (Map.Entry<Item, Integer> entry : cart.entrySet()) {
+
+Item item = entry.getKey();
+int qty = entry.getValue();
+
+item.stock -= qty;
+
+soldQty.put(item, soldQty.getOrDefault(item, 0) + qty);
+
+System.out.println(qty + " x " + item.name +
+" = ₹" + (qty * item.price));
+}
+
+System.out.println("Paid: ₹" + total);
+System.out.println("Thank you!");
+
+cart.clear();
+discountApplied = false;
+discountPercent = 0;
+}
+
+void refund() {
+System.out.println("Refunded: ₹" + balance);
+balance = 0;
+cart.clear();
+discountApplied = false;
+discountPercent = 0;
+paymentMode = "";
+}
+
+void showSales() {
+
+System.out.println("\n--- SALES REPORT ---");
+
+int grandTotal = 0;
+
+for (Map.Entry<Item, Integer> entry : soldQty.entrySet()) {
+
+Item item = entry.getKey();
+int qty = entry.getValue();
+
+int revenue = qty * item.price;
+grandTotal += revenue;
+
+System.out.println(item.name +
+" | Sold: " + qty +
+" | Revenue: ₹" + revenue);
+}
+
+System.out.println("------------------------");
+System.out.println("Total Revenue: ₹" + grandTotal);
+}
+}
+
+// ---------- MAIN ----------
+public class VendingMachineDemo10{
+
+public static void main(String[] args) {
+
+Scanner sc = new Scanner(System.in);
+VendingMachine vm = new VendingMachine();
+Admin admin = new Admin();
+
+// Items
+vm.inventory.addItem(new Item("A1", "Lays Chips", 25, 20));
+vm.inventory.addItem(new Item("A2", "Bingo Chips", 20, 15));
+vm.inventory.addItem(new Item("B1", "CocaCola", 40, 10));
+vm.inventory.addItem(new Item("C1", "Bisleri Water", 15, 25));
+
+while (true) {
+
+System.out.println("\n--- MAIN MENU ---");
+System.out.println("1.Insert Money");
+System.out.println("2.Select Item");
+System.out.println("3.View Cart");
+System.out.println("4.Remove Item");
+System.out.println("5.Apply Discount");
+System.out.println("6.Checkout");
+System.out.println("7.Refund");
+System.out.println("8.Admin");
+System.out.println("9.Exit");
+System.out.print("Choice: ");
+
+int ch = sc.nextInt();
+sc.nextLine();
+
+switch (ch) {
+
+case 1 -> {
+System.out.println("1.CASH 2.UPI");
+int mode = sc.nextInt();
+sc.nextLine();
+
+if (mode == 1) {
+System.out.print("Enter amount: ");
+vm.insertMoney(sc.nextInt(), "CASH");
+sc.nextLine();
+} else if (mode == 2) {
+vm.insertMoney(0, "UPI");
+}
+}
+
+case 2 -> {
+vm.inventory.showItems();
+System.out.print("Code: ");
+String code = sc.nextLine();
+System.out.print("Qty: ");
+int qty = sc.nextInt();
+sc.nextLine();
+vm.selectItem(code, qty);
+}
+
+case 3 -> vm.viewCart();
+
+case 4 -> {
+System.out.print("Enter Code: ");
+String code = sc.nextLine();
+System.out.print("Qty to remove: ");
+int qty = sc.nextInt();
+sc.nextLine();
+vm.removeItem(code, qty);
+}
+
+case 5 -> {
+System.out.print("Enter Coupon: ");
+vm.applyDiscount(sc.nextLine());
+}
+
+case 6 -> vm.checkout();
+
+case 7 -> vm.refund();
+
+case 8 -> {
+if (admin.login(sc)) {
+vm.showSales();
+}
+}
+
+case 9 -> {
+System.out.println("Goodbye!");
+return;
+}
+
+default -> System.out.println("Invalid choice.");
+}
+}
+}
+}
